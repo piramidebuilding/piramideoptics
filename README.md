@@ -1,16 +1,13 @@
 # Pirámide Optics website
 
-Plain HTML site for piramideoptics.com, with one function (`api/quote.js`) that emails quote requests.
+Plain HTML site for piramideoptics.com, hosted on Netlify. Everything visitors see is in `public`. There is no build step.
 
-## Going live
+Quote requests use Netlify Forms. The hidden form named `quote` near the top of `public/index.html` tells Netlify which fields to accept, so any field added to the visible form must be added there and in the submit script too.
 
-1. Import this repository in Vercel. Framework preset: Other. Leave the build settings empty.
-2. Create a Resend account at resend.com using piramideoptics@gmail.com. Its test sender only delivers to the account's own address.
-3. Create an API key there with sending access.
-4. In Vercel, open the project's environment variables and add `RESEND_API_KEY`. Never put the key in this repository.
-5. Redeploy, then send yourself a request with a photo from the live site. Check spam too.
-6. In the Vercel project's domain settings, add `piramideoptics.com` and `www.piramideoptics.com`, then add the DNS records it shows wherever the domain was bought.
+## Setup
 
-## Later
-
-Verify piramideoptics.com in Resend and set `QUOTE_FROM` to an address on it, such as `Pirámide Optics <quotes@piramideoptics.com>`. This makes delivery more dependable. `QUOTE_TO` changes the inbox that receives requests.
+1. Import this repository in Netlify and deploy. `netlify.toml` holds the settings.
+2. In the project, open Forms and select Enable form detection, then redeploy. Detection only applies to deploys made after it is on.
+3. Under Forms, Submission notifications, add an email notification to piramideoptics@gmail.com for the `quote` form.
+4. Send a test request with a photo from the live site.
+5. Add piramideoptics.com under domain management and set the DNS records Netlify shows.

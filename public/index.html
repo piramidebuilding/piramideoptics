@@ -53,6 +53,7 @@ header div a{min-height:44px;display:inline-flex;align-items:center;text-decorat
 </style>
 <header><nav aria-label="Main"><div><a href="#about">About</a><a href="#repairs">Repairs</a><a href="#nosepads">Nose pads</a></div><a href="#top"><img src="img/logo.png" width="800" height="507" alt="Pirámide Optics, eyeglass customization and repair"></a><div><a href="#fronts">New fronts</a><a href="#lenses">Lenses</a><a href="#quote">Request a quote</a></div></nav></header>
 
+<form name="quote" method="POST" enctype="multipart/form-data" data-netlify="true" netlify-honeypot="website" hidden aria-hidden="true"><input type="hidden" name="subject" data-remove-prefix value="Quote request"><input name="name"><input type="email" name="email"><input name="services"><input name="frame"><input name="prescription"><input name="accepted-risk"><textarea name="message"></textarea><input type="file" name="photo-1"><input type="file" name="photo-2"><input type="file" name="photo-3"><input type="file" name="photo-4"><input type="file" name="photo-5"><input type="file" name="photo-6"><input name="website"></form>
 <main>
 <section id="top"><h1>Fine eyewear, repaired and remade</h1><p>Precision eyeglass repair, customization and nose pad adaptation, with over 20 years of experience. Mail-in service from California.</p><a class="btn" href="#quote">Request a quote</a><div class="join"><img src="img/hero.webp" width="2200" height="880" alt="Tortoise glasses, repaired at the bridge"><img src="img/hero.webp" width="2200" height="880" alt="" aria-hidden="true"><i class="glint"></i></div></section>
 
@@ -271,7 +272,7 @@ let timer;const steps=[...$('proc').querySelectorAll('button')],step=n=>{$('proc
 steps.forEach((b,i)=>b.addEventListener('click',()=>{clearInterval(timer);step(i+1)}));step(4);
 const slide=()=>$('ba').style.setProperty('--cut',$('cut').value+'%');$('cut').addEventListener('input',slide);slide();
 
-// Photos are shrunk in the browser so the whole request stays under Vercel's 4.5 MB limit.
+// Photos are shrunk in the browser so the whole request stays well under Netlify's 8 MB limit.
 // Motion. Everything is readable without it, and it is off for people who ask for less motion.
 if(!matchMedia('(prefers-reduced-motion:reduce)').matches){
 const m=$('motto'),run=m.firstElementChild;let tick=0;const move=()=>{tick=0;const r=m.getBoundingClientRect();if(r.bottom>-50&&r.top<innerHeight+50)run.style.transform=`translate3d(${-Math.min(scrollY*.5,run.offsetWidth*.4)}px,0,0)`};
@@ -282,6 +283,7 @@ const seen=new IntersectionObserver(x=>x.forEach(e=>{if(e.isIntersecting){e.targ
 const p=$('proc');if(p.getBoundingClientRect().top>innerHeight){step(0);const go=new IntersectionObserver(x=>{if(x[0].isIntersecting){go.disconnect();let n=0;timer=setInterval(()=>{step(++n);if(n===4)clearInterval(timer)},1700)}},{threshold:.45});go.observe(p)}
 }}
 
+const toBlob=u=>{const b=atob(u.split(',')[1]),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return new Blob([a],{type:'image/jpeg'})};
 let photos=[],working=Promise.resolve();
 const shrink=async(f,i)=>{const u=URL.createObjectURL(f);try{const im=new Image();im.src=u;await im.decode();
 for(const[size,q]of[[1600,.82],[1300,.75],[1000,.65]]){const k=Math.min(1,size/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);const url=c.toDataURL('image/jpeg',q);if(url.length<680000||size===1000)return{name:`photo-${i+1}.jpg`,url}}}catch{return null}finally{URL.revokeObjectURL(u)}};
@@ -297,8 +299,10 @@ $('qf').addEventListener('submit',async e=>{e.preventDefault();const v=i=>$(i).v
 const bad=!v('nm')?['nm','Add your name.']:!/^\S+@\S+\.\S+$/.test(v('em'))?['em','Add an email address the quote can go to.']:!s.length?['sv0','Pick at least one service.']:!v('ms')?['ms','Describe what you need done.']:!$('agree').checked?['agree','Please read and accept the note about risk to your frame and lenses.']:null;
 $('err').textContent=bad?bad[1]:'';$('done').hidden=true;if(bad){$(bad[0]).focus();return}
 const btn=$('send');btn.disabled=true;btn.textContent='Sending';await working;
-const data={name:v('nm'),email:v('em'),services:s,frame:v('fr'),message:v('ms'),rx:$('rx').checked,agreed:$('agree').checked,website:v('web'),photos};
-let ok=false;try{const r=await fetch('/api/quote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});ok=r.ok&&(await r.json()).sent===true}catch{}
+const data={name:v('nm'),email:v('em'),frame:v('fr'),message:v('ms'),rx:$('rx').checked};
+// Netlify Forms receives this. The field names must match the hidden "quote" form near the top of the page.
+const f=new FormData();for(const[k,x]of Object.entries({'form-name':'quote',subject:`Quote request from ${data.name}`,name:data.name,email:data.email,services:s.join(', '),frame:data.frame||'Not sure',prescription:data.rx?'Yes':'Not marked','accepted-risk':'Yes',message:data.message,website:v('web')}))f.append(k,x);
+let ok=false;try{for(const[n,p]of photos.entries())f.append(`photo-${n+1}`,await toBlob(p.url),p.name);const r=await fetch('/',{method:'POST',body:f});ok=r.ok}catch{}
 btn.disabled=false;btn.textContent='Send my request';
 if(ok){show('Request sent',`Thanks, ${data.name}. Your quote will come to ${data.email}.`);e.target.reset();photos=[];$('thumbs').replaceChildren();draw()}
 else show('This did not send',`Copy your request and email it to ${MAIL} with your photos attached.`,`Name: ${data.name}\nEmail: ${data.email}\nServices: ${s.join(', ')}\nFrame: ${data.frame||'Not sure'}\nCurrent prescription: ${data.rx?'Yes':'Not marked'}\nAccepted risk to frame and lenses: Yes\n\n${data.message}`)});
